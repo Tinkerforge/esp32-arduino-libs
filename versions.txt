@@ -1,5 +1,5 @@
 lib-builder: master b63070e
-esp-idf: release/v5.5 a3afb692749
+esp-idf: release/v5.5 f6af986d63e
 arduino: tf-3-3-12 b280564c6
 tinyusb: master 04d3d6ee5
 espressif__libsodium: 1.0.22~1
