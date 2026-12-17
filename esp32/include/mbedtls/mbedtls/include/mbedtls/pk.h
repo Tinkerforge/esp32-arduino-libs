@@ -28,6 +28,10 @@
 #include "mbedtls/ecdsa.h"
 #endif
 
+#if defined(MBEDTLS_ED448_C)
+#include "mbedtls/ed448.h"
+#endif
+
 #if defined(MBEDTLS_PSA_CRYPTO_CLIENT)
 #include "psa/crypto.h"
 #endif
@@ -79,6 +83,7 @@ typedef enum {
     MBEDTLS_PK_RSA_ALT,
     MBEDTLS_PK_RSASSA_PSS,
     MBEDTLS_PK_OPAQUE,
+    MBEDTLS_PK_ED448,
 } mbedtls_pk_type_t;
 
 /**
@@ -137,6 +142,12 @@ typedef struct mbedtls_pk_rsassa_pss_options {
  * signature size. */
 #undef MBEDTLS_PK_SIGNATURE_MAX_SIZE
 #define MBEDTLS_PK_SIGNATURE_MAX_SIZE MBEDTLS_ECDSA_MAX_LEN
+#endif
+
+#if defined(MBEDTLS_ED448_C) && \
+    MBEDTLS_ED448_SIGNATURE_SIZE > MBEDTLS_PK_SIGNATURE_MAX_SIZE
+#undef MBEDTLS_PK_SIGNATURE_MAX_SIZE
+#define MBEDTLS_PK_SIGNATURE_MAX_SIZE MBEDTLS_ED448_SIGNATURE_SIZE
 #endif
 
 #if defined(MBEDTLS_USE_PSA_CRYPTO)
@@ -734,8 +745,10 @@ int mbedtls_pk_copy_public_from_psa(mbedtls_svc_key_id_t key_id, mbedtls_pk_cont
  *                  &sect;9.2 steps 3&ndash;6. If \p md_alg is a valid hash
  *                  algorithm then \p hash is the digest itself, and this
  *                  function calculates the DigestInfo encoding internally.
- * \param hash      Hash of the message to sign
- * \param hash_len  Hash length
+ * \param hash      Hash of the message to verify. For #MBEDTLS_PK_ED448,
+ *                  this is the original message and \p md_alg must be
+ *                  #MBEDTLS_MD_NONE.
+ * \param hash_len  Hash length, or message length for #MBEDTLS_PK_ED448.
  * \param sig       Signature to verify
  * \param sig_len   Signature length
  *
@@ -823,8 +836,10 @@ int mbedtls_pk_verify_ext(mbedtls_pk_type_t type, const void *options,
  * \param ctx       The PK context to use. It must have been set up
  *                  with a private key.
  * \param md_alg    Hash algorithm used (see notes)
- * \param hash      Hash of the message to sign
- * \param hash_len  Hash length
+ * \param hash      Hash of the message to sign. For #MBEDTLS_PK_ED448,
+ *                  this is the original message and \p md_alg must be
+ *                  #MBEDTLS_MD_NONE.
+ * \param hash_len  Hash length, or message length for #MBEDTLS_PK_ED448.
  * \param sig       Place to write the signature.
  *                  It must have enough room for the signature.
  *                  #MBEDTLS_PK_SIGNATURE_MAX_SIZE is always enough.
@@ -1076,6 +1091,15 @@ static inline mbedtls_ecp_keypair *mbedtls_pk_ec(const mbedtls_pk_context pk)
     }
 }
 #endif /* MBEDTLS_ECP_C */
+
+#if defined(MBEDTLS_ED448_C)
+static inline mbedtls_ed448_context *mbedtls_pk_ed448(const mbedtls_pk_context pk)
+{
+    return mbedtls_pk_get_type(&pk) == MBEDTLS_PK_ED448
+               ? (mbedtls_ed448_context *) pk.MBEDTLS_PRIVATE(pk_ctx)
+               : NULL;
+}
+#endif
 
 #if defined(MBEDTLS_PK_PARSE_C)
 /** \ingroup pk_module */

@@ -3170,6 +3170,15 @@
 #define MBEDTLS_PEM_WRITE_C
 
 /**
+ * \def MBEDTLS_ED448_C
+ *
+ * Enable Ed448 PK and X.509 support through the external tf_ed448 provider.
+ *
+ * Requires: MBEDTLS_PK_C
+ */
+//#define MBEDTLS_ED448_C
+
+/**
  * \def MBEDTLS_PK_C
  *
  * Enable the generic public (asymmetric) key layer.
