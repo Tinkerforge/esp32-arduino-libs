@@ -473,12 +473,15 @@ static inline size_t mbedtls_ssl_get_output_buflen(const mbedtls_ssl_context *ct
 
 static inline size_t mbedtls_ssl_get_input_buflen(const mbedtls_ssl_context *ctx)
 {
+    /* Keep the asymmetric-buffer workaround at the allocation boundary.
+     * Buffer capacity must not override the negotiated protocol limit. */
+    (void) ctx;
 #if defined(MBEDTLS_SSL_DTLS_CONNECTION_ID)
-    return mbedtls_ssl_get_input_max_frag_len(ctx)
+    return MBEDTLS_SSL_IN_CONTENT_LEN
            + MBEDTLS_SSL_HEADER_LEN + MBEDTLS_SSL_PAYLOAD_OVERHEAD
            + MBEDTLS_SSL_CID_IN_LEN_MAX;
 #else
-    return mbedtls_ssl_get_input_max_frag_len(ctx)
+    return MBEDTLS_SSL_IN_CONTENT_LEN
            + MBEDTLS_SSL_HEADER_LEN + MBEDTLS_SSL_PAYLOAD_OVERHEAD;
 #endif
 }
@@ -736,6 +739,13 @@ typedef struct {
  * This structure contains the parameters only needed during handshake.
  */
 struct mbedtls_ssl_handshake_params {
+#if defined(MBEDTLS_SSL_PROTO_TLS1_3) && \
+    (defined(MBEDTLS_SSL_MAX_FRAGMENT_LENGTH) || defined(MBEDTLS_SSL_RECORD_SIZE_LIMIT))
+    /* Pending handshake plaintext is already hashed. */
+    unsigned char *outgoing_hs;
+    size_t outgoing_hs_len;
+    size_t outgoing_hs_offset;
+#endif
     /* Frequently-used boolean or byte fields (placed early to take
      * advantage of smaller code size for indirect access on Arm Thumb) */
     uint8_t resume;                     /*!<  session resume indicator*/
@@ -1581,6 +1591,12 @@ MBEDTLS_CHECK_RETURN_CRITICAL
 int mbedtls_ssl_write_record(mbedtls_ssl_context *ssl, int force_flush);
 MBEDTLS_CHECK_RETURN_CRITICAL
 int mbedtls_ssl_flush_output(mbedtls_ssl_context *ssl);
+
+#if defined(MBEDTLS_SSL_PROTO_TLS1_3) && \
+    (defined(MBEDTLS_SSL_MAX_FRAGMENT_LENGTH) || defined(MBEDTLS_SSL_RECORD_SIZE_LIMIT))
+/* Drain saved handshake plaintext before executing the next handshake step. */
+int mbedtls_ssl_flush_handshake_fragments(mbedtls_ssl_context *ssl);
+#endif
 
 MBEDTLS_CHECK_RETURN_CRITICAL
 int mbedtls_ssl_parse_certificate(mbedtls_ssl_context *ssl);
@@ -2518,7 +2534,7 @@ static inline int mbedtls_ssl_named_group_is_supported(uint16_t named_group)
  * been more recently invoked.
  *
  */
-static inline const void *mbedtls_ssl_get_sig_algs(
+static inline const uint16_t *mbedtls_ssl_get_sig_algs(
     const mbedtls_ssl_context *ssl)
 {
 #if defined(MBEDTLS_SSL_HANDSHAKE_WITH_CERT_ENABLED)
@@ -2560,6 +2576,10 @@ static inline int mbedtls_ssl_tls13_sig_alg_for_cert_verify_is_supported(
     const uint16_t sig_alg)
 {
     switch (sig_alg) {
+#if defined(MBEDTLS_ED448_C)
+        case MBEDTLS_TLS1_3_SIG_ED448:
+            break;
+#endif /* MBEDTLS_ED448_C */
 #if defined(MBEDTLS_PK_CAN_ECDSA_SOME)
 #if defined(PSA_WANT_ALG_SHA_256) && defined(PSA_WANT_ECC_SECP_R1_256)
         case MBEDTLS_TLS1_3_SIG_ECDSA_SECP256R1_SHA256:
@@ -2654,6 +2674,12 @@ static inline int mbedtls_ssl_get_pk_type_and_md_alg_from_sig_alg(
     }
 
     switch (sig_alg) {
+#if defined(MBEDTLS_ED448_C)
+        case MBEDTLS_TLS1_3_SIG_ED448:
+            *md_alg = MBEDTLS_MD_NONE;
+            *pk_type = MBEDTLS_PK_ED448;
+            break;
+#endif /* MBEDTLS_ED448_C */
 #if defined(MBEDTLS_PKCS1_V21)
 #if defined(MBEDTLS_MD_CAN_SHA256)
         case MBEDTLS_TLS1_3_SIG_RSA_PSS_RSAE_SHA256:

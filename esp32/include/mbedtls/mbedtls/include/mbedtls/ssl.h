@@ -919,6 +919,14 @@ typedef struct mbedtls_ssl_key_cert mbedtls_ssl_key_cert;
 typedef struct mbedtls_ssl_flight_item mbedtls_ssl_flight_item;
 #endif
 
+/** ClientHello CA list: NULL resets selection. Return nonzero to reject malformed data. */
+int mbedtls_ssl_tls13_certificate_authorities_cb(
+    mbedtls_ssl_context *ssl, const unsigned char *data, size_t data_len);
+
+/** CertificateRequest CA list: return zero to include the encoded vector. */
+int mbedtls_ssl_tls13_write_certificate_authorities_cb(
+    mbedtls_ssl_context *ssl, const unsigned char **data, size_t *data_len);
+
 #if defined(MBEDTLS_SSL_PROTO_TLS1_3) && defined(MBEDTLS_SSL_SESSION_TICKETS)
 #define MBEDTLS_SSL_TLS1_3_TICKET_ALLOW_PSK_RESUMPTION                          \
     MBEDTLS_SSL_TLS1_3_KEY_EXCHANGE_MODE_PSK                        /* 1U << 0 */

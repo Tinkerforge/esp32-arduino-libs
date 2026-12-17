@@ -445,8 +445,13 @@
 #endif
 
 #if defined(MBEDTLS_PK_C) && \
-    !defined(MBEDTLS_RSA_C) && !defined(MBEDTLS_PK_HAVE_ECC_KEYS)
+    !defined(MBEDTLS_RSA_C) && !defined(MBEDTLS_PK_HAVE_ECC_KEYS) && \
+    !defined(MBEDTLS_ED448_C)
 #error "MBEDTLS_PK_C defined, but not all prerequisites"
+#endif
+
+#if defined(MBEDTLS_ED448_C) && !defined(MBEDTLS_PK_C)
+#error "MBEDTLS_ED448_C requires MBEDTLS_PK_C"
 #endif
 
 #if defined(MBEDTLS_PK_PARSE_C) && \
